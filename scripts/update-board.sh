@@ -32,6 +32,9 @@ if [ -z "$yes" ]; then
 	[ "$a" = y ] || exit 1
 fi
 
+BOOT_ID=/proc/sys/kernel/random/boot_id
+boot=$("${SSH[@]}" cat $BOOT_ID)
+
 echo "uploading..."
 "${SSH[@]}" 'rm -rf /old /newroot /.update && mkdir -p /newroot /.update'
 "${SSH[@]}" 'gunzip -c | tar -xf - -C /newroot' < "$ROOTFS"
@@ -73,13 +76,13 @@ bb reboot -f
 EOF
 "${SSH[@]}" 'setsid /.update/swap.sh </dev/null >/dev/null 2>&1 &'
 
+# Wait for a new boot. SSH may keep answering for a moment while the old
+# system is being swapped, so only a changed boot ID counts as rebooted.
 echo "rebooting..."
 end=$((SECONDS + TIMEOUT))
-while "${SSH[@]}" true 2>/dev/null; do
-	[ $SECONDS -lt $end ] || { echo "board did not reboot" >&2; exit 1; }
-	sleep 2
-done
-until now=$("${SSH[@]}" 'sed -n "s/^IMAGE_VERSION=//p" /etc/os-release; uname -r' 2>/dev/null | paste -sd ' '); do
+until now=$("${SSH[@]}" "[ \"\$(cat $BOOT_ID)\" != $boot ] &&
+		sed -n 's/^IMAGE_VERSION=//p' /etc/os-release && uname -r" 2>/dev/null | paste -sd ' ') &&
+		[ -n "$now" ]; do
 	[ $SECONDS -lt $end ] || {
 		echo "board did not come back; the previous system is in /old," >&2
 		echo "see board/loongson/vanguard-pi/readme.txt for recovery" >&2
@@ -92,7 +95,7 @@ if [ -n "$want" ] && [ "${now%% *}" != "$want" ]; then
 	echo "unexpected image version, keeping /old" >&2
 	exit 1
 fi
-# WiFi may still drop packets right after boot, so retry the cleanup
+# The network may still be settling right after boot, so retry the cleanup
 for i in 1 2 3 4 5; do
 	"${SSH[@]}" 'rm -rf /old /.update' && { echo "done"; exit 0; }
 	sleep 5
