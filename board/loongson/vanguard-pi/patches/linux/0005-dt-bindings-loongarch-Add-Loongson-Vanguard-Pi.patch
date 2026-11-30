@@ -1,0 +1,27 @@
+From 8ab49a509e22f59be125003178a6c6b61ec8d0fd Mon Sep 17 00:00:00 2001
+From: An Long <aisk1988@gmail.com>
+Date: Mon, 30 Nov 2026 17:43:59 +0900
+Subject: [PATCH 5/6] dt-bindings: loongarch: Add Loongson Vanguard Pi
+
+The Loongson Vanguard Pi is a single board computer based on the
+Loongson-2K0300 SoC.
+---
+ Documentation/devicetree/bindings/loongarch/loongson.yaml | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/loongarch/loongson.yaml b/Documentation/devicetree/bindings/loongarch/loongson.yaml
+index e1a4a97b7576..cb2bdb5befb7 100644
+--- a/Documentation/devicetree/bindings/loongarch/loongson.yaml
++++ b/Documentation/devicetree/bindings/loongarch/loongson.yaml
+@@ -14,6 +14,11 @@ properties:
+     const: '/'
+   compatible:
+     oneOf:
++      - description: Loongson-2K0300 processor based boards
++        items:
++          - const: loongson,ls2k0300-vanguard-pi
++          - const: loongson,ls2k0300
++
+       - description: Loongson-2K0500 processor based boards
+         items:
+           - const: loongson,ls2k0500-ref

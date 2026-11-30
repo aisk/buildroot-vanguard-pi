@@ -1,0 +1,134 @@
+From 63c2e68464d589fe900c0df4cf6aab7c1e2d6e6c Mon Sep 17 00:00:00 2001
+From: An Long <aisk1988@gmail.com>
+Date: Mon, 30 Nov 2026 17:42:32 +0900
+Subject: [PATCH 2/6] clk: loongson2: Allow setting the rate of scale clocks
+
+Scale clocks only implement .recalc_rate, so their rate cannot be
+changed. On the Loongson-2K0300 the CPU runs from clk_node_scale, whose
+frequency scale field divides the node clock in steps of 1/8 without
+touching the PLL, which is exactly what cpufreq needs.
+
+Implement .determine_rate and .set_rate for scale clocks, honouring the
+alternative (divider) mode where present, and let rate requests on the
+2K0300 node gate propagate to the node scale clock.
+---
+ drivers/clk/clk-loongson2.c | 78 +++++++++++++++++++++++++++++++++++--
+ 1 file changed, 74 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/clk/clk-loongson2.c b/drivers/clk/clk-loongson2.c
+index 359be2e51caa..45e573078483 100644
+--- a/drivers/clk/clk-loongson2.c
++++ b/drivers/clk/clk-loongson2.c
+@@ -34,6 +34,7 @@ struct loongson2_clk_provider {
+ struct loongson2_clk_data {
+ 	struct clk_hw hw;
+ 	void __iomem *reg;
++	spinlock_t *lock;
+ 	u8 div_shift;
+ 	u8 div_width;
+ 	u8 mult_shift;
+@@ -152,7 +153,7 @@ static const struct loongson2_clk_board_info ls2k0300_clks[] = {
+ 	CLK_GATE(LS2K0300_CLK_GMAC_GATE,       "clk_gmac_gate",	    "clk_gmac_div", 0x00, 1),
+ 	CLK_GATE(LS2K0300_CLK_I2S_GATE,	       "clk_i2s_gate",	    "clk_i2s_div", 0x00, 2),
+ 	CLK_GATE_FLAGS(LS2K0300_CLK_NODE_GATE, "clk_node_gate",     "clk_node_scale", 0x24, 0,
+-		       CLK_IS_CRITICAL),
++		       CLK_IS_CRITICAL | CLK_SET_RATE_PARENT),
+ 	CLK_SCALE_MODE(LS2K0300_CLK_NODE_SCALE, "clk_node_scale", "clk_node_pll_gate", 0x20, 0, 3,
+ 		       3),
+ 	/* DDR PLL */
+@@ -313,8 +314,76 @@ static unsigned long loongson2_freqscale_recalc_rate(struct clk_hw *hw,
+ 			   div_u64((u64)parent_rate, scale);
+ }
+ 
+-static const struct clk_ops loongson2_freqscale_recalc_ops = {
+-	.recalc_rate = loongson2_freqscale_recalc_rate,
++static bool loongson2_freqscale_div_mode(struct loongson2_clk_data *clk)
++{
++	return clk->bit_idx && (readq(clk->reg) & BIT_ULL(clk->bit_idx - 1));
++}
++
++/*
++ * The scale field holds (scale - 1). In the default mode the output is
++ * parent * scale / 8, in the alternative mode it is parent / scale.
++ * Pick the highest rate that does not exceed the requested one.
++ */
++static unsigned int loongson2_freqscale_get_scale(struct loongson2_clk_data *clk,
++						  unsigned long rate,
++						  unsigned long parent_rate,
++						  bool div_mode)
++{
++	u64 scale;
++
++	if (!rate || !parent_rate)
++		return 1;
++
++	if (div_mode)
++		scale = DIV_ROUND_UP_ULL((u64)parent_rate, rate);
++	else
++		scale = div_u64((u64)rate * 8, parent_rate);
++
++	return clamp_t(u64, scale, 1, BIT(clk->div_width));
++}
++
++static int loongson2_freqscale_determine_rate(struct clk_hw *hw,
++					      struct clk_rate_request *req)
++{
++	struct loongson2_clk_data *clk = to_loongson2_clk(hw);
++	unsigned long parent_rate = req->best_parent_rate;
++	bool div_mode = loongson2_freqscale_div_mode(clk);
++	unsigned int scale;
++
++	scale = loongson2_freqscale_get_scale(clk, req->rate, parent_rate, div_mode);
++	req->rate = div_mode ? parent_rate / scale :
++			       div_u64((u64)parent_rate * scale, 8);
++
++	return 0;
++}
++
++static int loongson2_freqscale_set_rate(struct clk_hw *hw, unsigned long rate,
++					unsigned long parent_rate)
++{
++	struct loongson2_clk_data *clk = to_loongson2_clk(hw);
++	unsigned int scale, shift = clk->div_shift % 32;
++	void __iomem *reg = clk->reg + (clk->div_shift / 32) * 4;
++	unsigned long flags;
++	u32 val;
++
++	spin_lock_irqsave(clk->lock, flags);
++
++	scale = loongson2_freqscale_get_scale(clk, rate, parent_rate,
++					      loongson2_freqscale_div_mode(clk));
++	val = readl(reg);
++	val &= ~GENMASK(shift + clk->div_width - 1, shift);
++	val |= (scale - 1) << shift;
++	writel(val, reg);
++
++	spin_unlock_irqrestore(clk->lock, flags);
++
++	return 0;
++}
++
++static const struct clk_ops loongson2_freqscale_ops = {
++	.recalc_rate	= loongson2_freqscale_recalc_rate,
++	.determine_rate	= loongson2_freqscale_determine_rate,
++	.set_rate	= loongson2_freqscale_set_rate,
+ };
+ 
+ static struct clk_hw *loongson2_clk_register(const char *parent,
+@@ -338,6 +407,7 @@ static struct clk_hw *loongson2_clk_register(const char *parent,
+ 	init.parent_names = &parent;
+ 
+ 	clk->reg	= clp->base + cld->reg_offset;
++	clk->lock	= &clp->clk_lock;
+ 	clk->div_shift	= cld->div_shift;
+ 	clk->div_width	= cld->div_width;
+ 	clk->mult_shift	= cld->mult_shift;
+@@ -400,7 +470,7 @@ static int loongson2_clk_probe(struct platform_device *pdev)
+ 			break;
+ 		case CLK_TYPE_SCALE:
+ 			hw = loongson2_clk_register(parent_name, clp, p,
+-						    &loongson2_freqscale_recalc_ops);
++						    &loongson2_freqscale_ops);
+ 			break;
+ 		case CLK_TYPE_DIVIDER:
+ 			hw = devm_clk_hw_register_divider(dev, p->name,

@@ -1,0 +1,11 @@
+#!/bin/sh
+# BusyBox ntpd, servers from /etc/ntp.conf
+
+case "$1" in
+start)
+	ntpd
+	;;
+stop)
+	killall ntpd 2>/dev/null
+	;;
+esac

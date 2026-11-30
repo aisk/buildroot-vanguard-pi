@@ -1,0 +1,25 @@
+From 6faf8b4d38a83e9f6205e552fd65e526c86fa14c Mon Sep 17 00:00:00 2001
+From: An Long <aisk1988@gmail.com>
+Date: Mon, 30 Nov 2026 17:42:43 +0900
+Subject: [PATCH 3/6] dt-bindings: usb: dwc2: Add Loongson-2K0300 compatible
+
+The Loongson-2K0300 SoC integrates a DesignWare HS OTG controller,
+document its compatible.
+---
+ Documentation/devicetree/bindings/usb/dwc2.yaml | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/usb/dwc2.yaml b/Documentation/devicetree/bindings/usb/dwc2.yaml
+index 6c3a10991b8b..7d09e435fa70 100644
+--- a/Documentation/devicetree/bindings/usb/dwc2.yaml
++++ b/Documentation/devicetree/bindings/usb/dwc2.yaml
+@@ -47,6 +47,9 @@ properties:
+       - const: lantiq,danube-usb
+       - const: lantiq,xrx200-usb
+       - const: lantiq,xrx300-usb
++      - items:
++          - const: loongson,ls2k0300-dwc2
++          - const: snps,dwc2
+       - items:
+           - enum:
+               - amlogic,meson8-usb

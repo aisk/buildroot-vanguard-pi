@@ -1,0 +1,25 @@
+From 92a9b18c1019a1c3b8ef18015c4c968135f7d30d Mon Sep 17 00:00:00 2001
+From: An Long <aisk1988@gmail.com>
+Date: Mon, 30 Nov 2026 17:42:43 +0900
+Subject: [PATCH 4/6] usb: dwc2: Add Loongson-2K0300 platform support
+
+The DWC2 controller on the Loongson-2K0300 SoC is the same as the one
+behind the Loongson PCI device, but it is a platform device described
+in the device tree. Match it and apply the existing Loongson parameters.
+---
+ drivers/usb/dwc2/params.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/usb/dwc2/params.c b/drivers/usb/dwc2/params.c
+index 091bfcfef753..2bd562e69a17 100644
+--- a/drivers/usb/dwc2/params.c
++++ b/drivers/usb/dwc2/params.c
+@@ -347,6 +347,8 @@ const struct of_device_id dwc2_of_match_table[] = {
+ 	  .data = dwc2_set_stm32mp15_hsotg_params },
+ 	{ .compatible = "intel,socfpga-agilex-hsotg",
+ 	  .data = dwc2_set_socfpga_agilex_params },
++	{ .compatible = "loongson,ls2k0300-dwc2",
++	  .data = dwc2_set_loongson_params },
+ 	{},
+ };
+ MODULE_DEVICE_TABLE(of, dwc2_of_match_table);

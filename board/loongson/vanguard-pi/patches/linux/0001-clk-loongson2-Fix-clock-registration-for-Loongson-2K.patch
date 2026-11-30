@@ -1,0 +1,59 @@
+From 9a9c7b5638ab644882c5dc365fab34d315614893 Mon Sep 17 00:00:00 2001
+From: An Long <aisk1988@gmail.com>
+Date: Mon, 30 Nov 2026 17:42:09 +0900
+Subject: [PATCH 1/6] clk: loongson2: Fix clock registration for
+ Loongson-2K0300
+
+The Loongson-2K0300 clock table lacks the terminating sentinel, so the
+loop computing the number of clocks runs past the end of the array.
+The registration loop then walks data[0..max_id], which assumes that
+the table holds exactly one entry per clock ID. That does not hold for
+the 2K0300 table, which has no entry for LS2K0300_CLK_I2S_SCALE, so one
+entry past the end of the table is registered as well.
+
+Terminate the table, iterate over the table entries instead of over the
+clock IDs, and make loongson2_clk_register() return the error instead
+of a clk_hw that was never registered.
+---
+ drivers/clk/clk-loongson2.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/clk/clk-loongson2.c b/drivers/clk/clk-loongson2.c
+index 9c4c6c99db3e..359be2e51caa 100644
+--- a/drivers/clk/clk-loongson2.c
++++ b/drivers/clk/clk-loongson2.c
+@@ -180,6 +180,7 @@ static const struct loongson2_clk_board_info ls2k0300_clks[] = {
+ 	CLK_SCALE_MODE(LS2K0300_CLK_USB_SCALE,  "clk_usb_scale",  "clk_dev_gate", 0x20, 12, 3, 15),
+ 	CLK_SCALE_MODE(LS2K0300_CLK_APB_SCALE,  "clk_apb_scale",  "clk_dev_gate", 0x20, 16, 3, 19),
+ 	CLK_SCALE_MODE(LS2K0300_CLK_BOOT_SCALE, "clk_boot_scale", "clk_dev_gate", 0x20, 8, 3, 11),
++	{ /* Sentinel */ },
+ };
+ 
+ static const struct loongson2_clk_board_info ls2k0500_clks[] = {
+@@ -347,14 +348,14 @@ static struct clk_hw *loongson2_clk_register(const char *parent,
+ 	hw = &clk->hw;
+ 	ret = devm_clk_hw_register(clp->dev, hw);
+ 	if (ret)
+-		clk = ERR_PTR(ret);
++		return ERR_PTR(ret);
+ 
+ 	return hw;
+ }
+ 
+ static int loongson2_clk_probe(struct platform_device *pdev)
+ {
+-	int i, clks_num = 0;
++	int clks_num = 0;
+ 	struct clk_hw *hw;
+ 	struct device *dev = &pdev->dev;
+ 	struct loongson2_clk_provider *clp;
+@@ -389,8 +390,7 @@ static int loongson2_clk_probe(struct platform_device *pdev)
+ 	/* Avoid returning NULL for unused id */
+ 	memset_p((void **)clp->clk_data.hws, ERR_PTR(-ENOENT), clks_num);
+ 
+-	for (i = 0; i < clks_num; i++) {
+-		p = &data[i];
++	for (p = data; p->name; p++) {
+ 		parent_name = p->parent_name ? p->parent_name : refclk_name;
+ 
+ 		switch (p->type) {
