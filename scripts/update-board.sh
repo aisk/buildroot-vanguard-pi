@@ -21,10 +21,12 @@ HOST=$1
 ROOTFS=${2:-$(dirname "$0")/../output/images/rootfs.tar.gz}
 TIMEOUT=240
 SSH=(ssh -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=6 "root@$HOST")
+# Run a command on the board without passing our stdin to it
+rsh() { "${SSH[@]}" "$@" </dev/null; }
 
 [ -f "$ROOTFS" ] || { echo "$ROOTFS not found" >&2; exit 1; }
 want=$(tar -xzOf "$ROOTFS" ./usr/lib/os-release | sed -n 's/^IMAGE_VERSION=//p')
-have=$("${SSH[@]}" 'sed -n "s/^IMAGE_VERSION=//p" /etc/os-release 2>/dev/null; uname -r' | paste -sd ' ')
+have=$(rsh 'sed -n "s/^IMAGE_VERSION=//p" /etc/os-release 2>/dev/null; uname -r' | paste -sd ' ')
 echo "board:  $HOST ($have)"
 echo "update: $ROOTFS (${want:-unknown version})"
 if [ -z "$yes" ]; then
@@ -33,10 +35,10 @@ if [ -z "$yes" ]; then
 fi
 
 BOOT_ID=/proc/sys/kernel/random/boot_id
-boot=$("${SSH[@]}" cat $BOOT_ID)
+boot=$(rsh cat $BOOT_ID)
 
 echo "uploading..."
-"${SSH[@]}" 'rm -rf /old /newroot /.update && mkdir -p /newroot /.update'
+rsh 'rm -rf /old /newroot /.update && mkdir -p /newroot /.update'
 "${SSH[@]}" 'gunzip -c | tar -xf - -C /newroot' < "$ROOTFS"
 
 # The swap runs on the board, detached from this SSH session. Every command
@@ -74,13 +76,13 @@ bb sync
 bb echo "swap done"
 bb reboot -f
 EOF
-"${SSH[@]}" 'setsid /.update/swap.sh </dev/null >/dev/null 2>&1 &'
+rsh 'setsid /.update/swap.sh </dev/null >/dev/null 2>&1 &'
 
 # Wait for a new boot. SSH may keep answering for a moment while the old
 # system is being swapped, so only a changed boot ID counts as rebooted.
 echo "rebooting..."
 end=$((SECONDS + TIMEOUT))
-until now=$("${SSH[@]}" "[ \"\$(cat $BOOT_ID)\" != $boot ] &&
+until now=$(rsh "[ \"\$(cat $BOOT_ID)\" != $boot ] &&
 		sed -n 's/^IMAGE_VERSION=//p' /etc/os-release && uname -r" 2>/dev/null | paste -sd ' ') &&
 		[ -n "$now" ]; do
 	[ $SECONDS -lt $end ] || {
@@ -97,7 +99,7 @@ if [ -n "$want" ] && [ "${now%% *}" != "$want" ]; then
 fi
 # The network may still be settling right after boot, so retry the cleanup
 for i in 1 2 3 4 5; do
-	"${SSH[@]}" 'rm -rf /old /.update' && { echo "done"; exit 0; }
+	rsh 'rm -rf /old /.update' && { echo "done"; exit 0; }
 	sleep 5
 done
 echo "could not remove /old and /.update" >&2
