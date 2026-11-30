@@ -19,6 +19,11 @@ python3 "$BOARD_DIR/mkuimage.py" -a 0x9000000000200000 -e "$entry" \
 install -D -m 0644 "$BINARIES_DIR/uImage" "$TARGET_DIR/boot/uImage"
 install -D -m 0644 "$linux_dir/.config" "$TARGET_DIR/boot/config"
 
+# Image identification, checked by scripts/update-board.sh
+version=$(git -C "$BR2_EXTERNAL_PIONEER_PATH" describe --always --dirty 2>/dev/null || echo unknown)
+sed -i '/^IMAGE_\(ID\|VERSION\)=/d' "$TARGET_DIR/usr/lib/os-release"
+printf 'IMAGE_ID=vanguard-pi\nIMAGE_VERSION=%s\n' "$version" >> "$TARGET_DIR/usr/lib/os-release"
+
 # sshd: key-only root login
 sed -i -e 's/^#\?PermitRootLogin.*/PermitRootLogin prohibit-password/' \
 	-e 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' \

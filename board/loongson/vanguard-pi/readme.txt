@@ -42,15 +42,22 @@ Installing
 ----------
 
 The vendor U-Boot boots /boot/uImage from the ext4 file system on the first
-eMMC partition (mmc 0:1). The root filesystem can be replaced from a system
-running on the board, or from another system with the eMMC partition
-mounted, by extracting rootfs.tar.gz over the emptied partition.
+eMMC partition (mmc 0:1); the kernel is part of the root filesystem.
 
-To try a new kernel without replacing the default one, copy it to
-/boot/uImage-test, press "c" on the serial console (115200 8N1) during reset
-and run:
+A board running Linux with SSH access is updated with:
+
+  $ scripts/update-board.sh <board address> [output/images/rootfs.tar.gz]
+
+The script unpacks the new root filesystem next to the running one, swaps
+them, keeps the SSH host keys, the WiFi configuration and /root, and
+reboots. The previous system stays in /old until the new one answers over
+SSH with the expected IMAGE_VERSION from /etc/os-release.
+
+Recovery and kernel tests use the serial console (115200 8N1): press "c"
+during reset to stop the U-Boot autoboot, then boot another kernel, for
+example the previous one or a test kernel copied to the board:
 
   => setenv bootargs ${bootargs} root=/dev/mmcblk0p1
-  => ext4load mmc 0:1 ${loadaddr} /boot/uImage-test; bootm
+  => ext4load mmc 0:1 ${loadaddr} /old/boot/uImage; bootm
 
 A power cycle boots /boot/uImage again.

@@ -22,12 +22,30 @@ Host requirements are Buildroot's usual ones.
 See [board/loongson/vanguard-pi/readme.txt](board/loongson/vanguard-pi/readme.txt)
 for the board, the kernel and installation.
 
+## Updating a board
+
+```sh
+scripts/update-board.sh <board address>
+```
+
+replaces the root filesystem (kernel included) of a running board over SSH
+and reboots it. Board specific state (SSH host keys, WiFi configuration,
+`/root`) is carried over, so generic images, such as the ones built by CI,
+can be installed directly.
+
+## Images from CI
+
+The GitHub Actions workflow builds the images on every push and attaches
+`uImage` and `rootfs.tar.gz` to the run; tags `v*` publish them as a
+release. CI images contain no private data.
+
 ## Private data
 
 `private/board-etc.tgz` (not in the repository) holds the per-board data:
 `etc/wpa_supplicant/wpa_supplicant.conf`, `etc/ssh/ssh_host_*` and
 `root/.ssh/authorized_keys`. `post-build.sh` extracts it into the root
-filesystem when it exists.
+filesystem when it exists. It is only needed for an image that must work
+on a board without carrying state over, such as a first installation.
 
 ## Kernel development
 
