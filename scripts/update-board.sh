@@ -20,7 +20,7 @@ yes=
 HOST=$1
 ROOTFS=${2:-$(dirname "$0")/../output/images/rootfs.tar.gz}
 TIMEOUT=240
-SSH=(ssh -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 "root@$HOST")
+SSH=(ssh -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=6 "root@$HOST")
 
 [ -f "$ROOTFS" ] || { echo "$ROOTFS not found" >&2; exit 1; }
 want=$(tar -xzOf "$ROOTFS" ./usr/lib/os-release | sed -n 's/^IMAGE_VERSION=//p')
@@ -92,5 +92,10 @@ if [ -n "$want" ] && [ "${now%% *}" != "$want" ]; then
 	echo "unexpected image version, keeping /old" >&2
 	exit 1
 fi
-"${SSH[@]}" 'rm -rf /old /.update'
-echo "done"
+# WiFi may still drop packets right after boot, so retry the cleanup
+for i in 1 2 3 4 5; do
+	"${SSH[@]}" 'rm -rf /old /.update' && { echo "done"; exit 0; }
+	sleep 5
+done
+echo "could not remove /old and /.update" >&2
+exit 1
