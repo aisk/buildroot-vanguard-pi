@@ -4,7 +4,7 @@
 set -eu
 
 BOARD_DIR=$(dirname "$0")
-PRIVATE=${BR2_EXTERNAL_PIONEER_PATH}/private/board-etc.tgz
+PRIVATE=${BR2_EXTERNAL_VANGUARD_PI_PATH}/private/board-etc.tgz
 
 # The vendor U-Boot loads /boot/uImage from the root filesystem: a legacy
 # uImage of the gzip compressed raw kernel (vmlinux.efi). The entry point
@@ -20,7 +20,7 @@ install -D -m 0644 "$BINARIES_DIR/uImage" "$TARGET_DIR/boot/uImage"
 install -D -m 0644 "$linux_dir/.config" "$TARGET_DIR/boot/config"
 
 # Image identification, checked by scripts/update-board.sh
-version=$(git -C "$BR2_EXTERNAL_PIONEER_PATH" describe --always --dirty 2>/dev/null || echo unknown)
+version=$(git -C "$BR2_EXTERNAL_VANGUARD_PI_PATH" describe --always --dirty 2>/dev/null || echo unknown)
 sed -i '/^IMAGE_\(ID\|VERSION\)=/d' "$TARGET_DIR/usr/lib/os-release"
 printf 'IMAGE_ID=vanguard-pi\nIMAGE_VERSION=%s\n' "$version" >> "$TARGET_DIR/usr/lib/os-release"
 

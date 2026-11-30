@@ -1,4 +1,4 @@
-# br2-pioneer
+# buildroot-vanguard-pi
 
 Buildroot external tree for the Loongson 2K0300 Vanguard Pi (先锋派).
 
@@ -10,7 +10,7 @@ contributed upstream by copying `configs/` and `board/`.
 
 ```sh
 git clone --recurse-submodules <this repository>
-cd br2-pioneer
+cd buildroot-vanguard-pi
 make loongson_vanguard_pi_defconfig
 make
 ```
