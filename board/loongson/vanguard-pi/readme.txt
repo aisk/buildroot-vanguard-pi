@@ -25,7 +25,7 @@ The vendor U-Boot passes neither a DTB nor an EFI memory map, so the kernel
 uses its built-in DTB and the board DTS describes memory with a memory node.
 
 Not supported yet (no mainline driver): display, PWM, ADC, CAN FD, thermal
-sensor, SPI, audio. The wired Ethernet port probes but is untested.
+sensor, SPI, audio. The wired Ethernet port fails to reset its DMA engine.
 
 Building
 --------

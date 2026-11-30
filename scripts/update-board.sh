@@ -67,7 +67,9 @@ bb rm -rf /newroot
 
 for p in $KEEP; do
 	for f in /old/$p; do
-		[ -e "$f" ] && bb cp -a "$f" "/${f#/old/}"
+		[ -e "$f" ] || continue
+		bb mkdir -p "$(bb dirname "/${f#/old/}")"
+		bb cp -a "$f" "/${f#/old/}"
 	done
 done
 [ -d /old/root ] && bb rm -rf /root && bb mv /old/root /root
